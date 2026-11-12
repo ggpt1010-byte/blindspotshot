@@ -1,0 +1,481 @@
+<title>스케일 시티</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 배치 개념: 부지 설계도. 위에 계기판 한 줄, 왼쪽에 격자 도면과 건설 목록, 오른쪽에 일거리와 연구 장부. */
+:root{
+  --paper:#e6edf3; --panel:#f5f8fb; --ink:#13263b; --muted:#52657a; --line:#b6c4d2;
+  --accent:#b85a08; --blue:#1d5ca8; --good:#1b7549; --warn:#946200; --bad:#ad3329;
+  --tile:#dbe5ee; --water:#9fc9e8; --rock:#b9b4aa; --onaccent:#ffffff;
+  --display:"Black Han Sans","IBM Plex Sans KR",sans-serif;
+  --body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#0e2137; --panel:#142c47; --ink:#e4eef8; --muted:#9fb5cb; --line:#30506f;
+  --accent:#f2a53c; --blue:#74b6f5; --good:#62d49c; --warn:#f0c35e; --bad:#f39084;
+  --tile:#1a3757; --water:#1e6aa5; --rock:#4b5766; --onaccent:#1a1206; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --paper:#0e2137; --panel:#142c47; --ink:#e4eef8; --muted:#9fb5cb; --line:#30506f;
+  --accent:#f2a53c; --blue:#74b6f5; --good:#62d49c; --warn:#f0c35e; --bad:#f39084;
+  --tile:#1a3757; --water:#1e6aa5; --rock:#4b5766; --onaccent:#1a1206; color-scheme:dark }
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5;
+  padding-block:16px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+header.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;justify-content:space-between}
+h1{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.1;margin:0;letter-spacing:.01em}
+h1 small{font-family:var(--body);font-size:14px;color:var(--muted);font-weight:400;margin-left:8px}
+.speed{display:flex;gap:4px;flex-wrap:wrap}
+.speed button{border:1px solid var(--line);background:var(--panel);padding:4px 10px;border-radius:3px;font-size:14px}
+.speed button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+
+.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));border:1px solid var(--line);background:var(--panel)}
+.gauge{padding:8px 12px;border-right:1px dashed var(--line);border-bottom:1px dashed var(--line);min-width:0}
+.gauge .k{font-size:12px;color:var(--muted);letter-spacing:.04em}
+.gauge .v{font-family:var(--mono);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gauge .s{font-size:12px;color:var(--muted)}
+.gauge.iq{grid-column:span 2;background:var(--ink);color:var(--paper)}
+.gauge.iq .k,.gauge.iq .s{color:inherit;opacity:.8}
+.gauge.iq .v{font-family:var(--display);font-weight:400;font-size:34px;line-height:1.05}
+.gauge.iq .v em{font-style:normal;font-family:var(--body);font-size:15px;margin-left:8px}
+.is-bad{color:var(--bad)} .is-warn{color:var(--warn)} .is-good{color:var(--good)}
+
+.main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){ .main{grid-template-columns:minmax(0,1fr)} }
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+h2{font-size:14px;font-weight:700;margin:0;letter-spacing:.06em;color:var(--muted)}
+.sect{display:flex;flex-direction:column;gap:8px;min-width:0}
+.secthead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.secthead span{font-size:13px;color:var(--muted)}
+
+.map{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px;padding:6px;border:1px solid var(--line);
+  background:var(--panel);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:25% 25%}
+.tile{aspect-ratio:1;border:1px solid var(--line);background:var(--tile);padding:0;position:relative;
+  font-size:clamp(15px,3.4vw,26px);line-height:1;display:flex;align-items:center;justify-content:center;border-radius:2px;min-width:0}
+.tile.water{background:var(--water);cursor:default}
+.tile.rock{background:var(--rock)}
+.tile.low::after{content:"";position:absolute;right:2px;top:2px;width:8px;height:8px;border-radius:50%;background:var(--bad);border:1px solid var(--panel)}
+.tile.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.tile:hover:not(.water){border-color:var(--accent)}
+.info{min-height:44px;font-size:14px;border-left:3px solid var(--accent);padding:2px 10px;color:var(--ink)}
+
+.palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:6px}
+.tool{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--panel);padding:6px 8px;border-radius:3px;min-width:0}
+.tool .ic{font-size:20px;grid-row:span 2}
+.tool .nm{font-size:14px;font-weight:500;line-height:1.25}
+.tool .ct{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.tool[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.tool.locked{opacity:.5}
+.tool.poor .ct{color:var(--bad)}
+
+.log{border:1px solid var(--line);background:var(--panel);height:190px;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.log p{margin:0}
+.log .ai{font-weight:500}
+.log .ai::before{content:attr(data-who) " ";color:var(--accent);font-weight:700}
+.log .sys{color:var(--muted)}
+.log .alert{color:var(--bad);font-weight:500}
+.log .win{color:var(--good);font-weight:500}
+
+.cards{display:flex;flex-direction:column;gap:6px}
+.card{border:1px solid var(--line);background:var(--panel);padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;border-radius:3px}
+.card .t{font-weight:700;font-size:15px}
+.card .d{font-size:13px;color:var(--muted);grid-column:1}
+.card .d b{color:var(--ink);font-weight:500;font-family:var(--mono)}
+.card button{grid-row:1 / span 2;grid-column:2;border:1px solid var(--accent);background:var(--accent);color:var(--onaccent);padding:6px 12px;border-radius:3px;font-weight:700;font-size:14px}
+.card button:disabled{background:transparent;color:var(--muted);border-color:var(--line);cursor:not-allowed}
+.card .bar{grid-column:1 / -1;height:5px;background:var(--tile);margin-top:4px}
+.card .bar i{display:block;height:100%;background:var(--blue);width:0}
+.card .bar.ttl i{background:var(--muted)}
+.card.run{border-color:var(--blue)}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--good);color:var(--good);padding:0 5px;border-radius:2px;margin-left:6px;font-weight:500}
+.empty{font-size:14px;color:var(--muted);padding:6px 0}
+
+.law{border:1px solid var(--line);background:var(--panel);padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.law .f{font-family:var(--mono);font-size:13px}
+.law .parts{display:flex;height:14px;border:1px solid var(--line)}
+.law .parts i{display:block;height:100%}
+.law .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
+.law .legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;background:var(--c)}
+.law svg{width:100%;height:56px;display:block}
+details{border:1px solid var(--line);background:var(--panel);padding:8px 12px;font-size:14px}
+details summary{cursor:pointer;font-weight:700}
+details ul{margin:8px 0 0;padding-left:18px;max-width:65ch}
+.foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.foot button{border:1px solid var(--line);background:transparent;padding:3px 10px;border-radius:3px;font-size:13px}
+
+.over{position:fixed;inset:0;background:color-mix(in srgb,var(--paper) 80%,transparent);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.over .box{background:var(--panel);border:2px solid var(--ink);padding:22px;max-width:460px;display:flex;flex-direction:column;gap:12px}
+.over h3{font-family:var(--display);font-weight:400;font-size:26px;margin:0;text-wrap:balance}
+.over p{margin:0}
+.over .row{display:flex;gap:8px;flex-wrap:wrap}
+.over button{border:1px solid var(--ink);background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:3px;font-weight:700}
+.over button.alt{background:transparent;color:var(--ink)}
+@media (prefers-reduced-motion:no-preference){ .card .bar i{transition:width .25s linear} }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>스케일 시티<small>발전소와 데이터센터로 지능을 키우는 부지 설계</small></h1>
+    <div class="speed" id="speed" role="group" aria-label="게임 속도">
+      <button data-sp="0" id="sp0">정지</button><button data-sp="1" id="sp1">1배</button><button data-sp="2" id="sp2">2배</button><button data-sp="4" id="sp4">4배</button>
+    </div>
+  </header>
+
+  <div class="gauges">
+    <div class="gauge iq"><div class="k">지능</div><div class="v"><span id="gI">0</span><em id="gTier">계산기</em></div><div class="s" id="gNext"></div></div>
+    <div class="gauge"><div class="k">자금</div><div class="v" id="gMoney">$0</div><div class="s">지원금 초당 $1</div></div>
+    <div class="gauge"><div class="k">연산</div><div class="v" id="gComp">0</div><div class="s" id="gShare"></div></div>
+    <div class="gauge"><div class="k">전력 사용 / 공급</div><div class="v" id="gPow">0</div><div class="s" id="gPowS"></div></div>
+    <div class="gauge"><div class="k">데이터</div><div class="v" id="gData">0</div><div class="s" id="gDataS"></div></div>
+    <div class="gauge"><div class="k">안전 여유</div><div class="v" id="gSafe">0</div><div class="s" id="gSafeS"></div></div>
+    <div class="gauge"><div class="k">민원</div><div class="v" id="gComp2">0</div><div class="s" id="gCompS"></div></div>
+  </div>
+
+  <div class="main">
+    <div class="col">
+      <div class="sect">
+        <div class="secthead"><h2>부지 도면</h2><span>건물을 고른 뒤 빈 칸을 누르세요</span></div>
+        <div class="map" id="map"></div>
+        <div class="info" id="info"></div>
+      </div>
+      <div class="sect">
+        <div class="secthead"><h2>건설</h2><span id="toolHint"></span></div>
+        <div class="palette" id="palette"></div>
+      </div>
+      <div class="sect">
+        <div class="secthead"><h2>AI가 하는 말</h2><span>지능이 오르면 말투가 바뀝니다</span></div>
+        <div class="log" id="log" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="sect">
+        <div class="secthead"><h2>스케일링 법칙</h2></div>
+        <div class="law">
+          <div class="f">지능 = 10×log(학습 연산÷10) + 4×log(데이터) + 3×알고리즘 단계</div>
+          <div class="parts" id="parts"></div>
+          <div class="legend" id="legend"></div>
+          <svg id="spark" viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="시간에 따른 지능 변화"></svg>
+          <div>학습 연산을 <b>10배</b> 쌓아야 지능이 10 오릅니다. 같은 시설로는 점점 느려지니 규모를 키워야 합니다.</div>
+        </div>
+      </div>
+      <div class="sect">
+        <div class="secthead"><h2>일거리</h2><span id="slotInfo"></span></div>
+        <div class="cards" id="active"></div>
+        <div class="cards" id="offers"></div>
+      </div>
+      <div class="sect">
+        <div class="secthead"><h2>연구</h2><span>지능이 낮으면 실패할 수 있습니다</span></div>
+        <div class="cards" id="research"></div>
+      </div>
+      <details id="help">
+        <summary>하는 법</summary>
+        <ul>
+          <li>데이터센터는 연산을 만들고 전력을 씁니다. 전력이 모자라면 모든 시설이 느려집니다.</li>
+          <li>데이터센터 둘레 8칸에 냉각탑이나 강이 있어야 제 성능이 납니다. 빨간 점은 냉각 부족입니다.</li>
+          <li>연산은 학습, 진행 중인 일거리, 연구가 똑같이 나눠 씁니다. 일을 많이 받으면 학습이 느려집니다.</li>
+          <li>일거리를 끝내면 돈과 데이터를 받습니다. 공익 일거리는 돈이 적지만 민원을 줄입니다.</li>
+          <li>지능이 안전 수준보다 높으면 사고가 납니다. 안전 연구소를 지어 안전 여유를 0 이상으로 유지하세요.</li>
+          <li>석탄 발전소가 셋 이상이면 민원이 쌓입니다. 민원 50부터 보상이 줄고 100이면 과징금을 냅니다.</li>
+          <li>지능 100에 닿으면 결말이 납니다. 그때의 안전 여유가 결말을 가릅니다.</li>
+        </ul>
+      </details>
+      <div class="foot"><span id="saveInfo">이 브라우저에 자동 저장됩니다.</span><button id="reset">처음부터 다시</button></div>
+    </div>
+  </div>
+</div>
+<div class="over" id="over" hidden><div class="box"><h3 id="ovT"></h3><p id="ovB"></p><div class="row"><button id="ovGo">계속 운영하기</button><button class="alt" id="ovRe">처음부터 다시</button></div></div></div>
+
+<script>
+(function(){
+"use strict";
+const W=10,H=8,N=W*H,KEY="scale-city-v1";
+const B={
+  solar:{ic:"☀️",nm:"태양광",cost:30,pow:5,ds:"전력 +5MW. 민원이 없습니다."},
+  coal:{ic:"🏭",nm:"석탄 발전소",cost:160,pow:30,ds:"전력 +30MW. 셋 이상이면 민원이 쌓입니다."},
+  nuclear:{ic:"⚛️",nm:"원자력 발전소",cost:7000,pow:500,need:"nuclear",ds:"전력 +500MW."},
+  fusion:{ic:"🌟",nm:"핵융합로",cost:200000,pow:10000,need:"fusion",ds:"전력 +10,000MW."},
+  server:{ic:"🖥️",nm:"서버실",cost:40,comp:1,use:3,cool:1,ds:"연산 1. 전력 3MW, 냉각 1 필요."},
+  gpu:{ic:"🎛️",nm:"GPU 클러스터",cost:700,comp:15,use:35,cool:2,need:"gpu",ds:"연산 15. 전력 35MW, 냉각 2 필요."},
+  hyper:{ic:"🏢",nm:"하이퍼스케일",cost:14000,comp:250,use:400,cool:3,need:"hyper",ds:"연산 250. 전력 400MW, 냉각 3 필요."},
+  giga:{ic:"🌐",nm:"기가 캠퍼스",cost:350000,comp:5000,use:7000,cool:4,need:"giga",ds:"연산 5,000. 전력 7,000MW, 냉각 4 필요."},
+  tower:{ic:"❄️",nm:"냉각탑",cost:25,use:1,cooling:1,ds:"둘레 8칸에 냉각 1."},
+  immersion:{ic:"🧊",nm:"액침 냉각",cost:600,use:8,cooling:3,need:"immersion",ds:"둘레 8칸에 냉각 3."},
+  datalab:{ic:"📡",nm:"데이터 수집소",cost:60,use:2,data:1,ds:"데이터 초당 +1."},
+  crawler:{ic:"🕸️",nm:"웹 크롤러",cost:3000,use:20,data:60,need:"crawler",ds:"데이터 초당 +60."},
+  safety:{ic:"🛡️",nm:"안전 연구소",cost:150,use:3,safe:1,ds:"안전 연구를 쌓습니다. 연산이 많을수록 빨라집니다."}
+};
+const ORDER=["solar","coal","nuclear","fusion","server","gpu","hyper","giga","tower","immersion","datalab","crawler","safety"];
+const WATER=[6,16,25,35,44,54,63,73], ROCK=[0,19,48,60,77,21];
+const TIERS=[[0,"계산기"],[10,"벌레"],[20,"쥐"],[30,"까마귀"],[40,"챗봇"],[50,"대학생"],[60,"연구자"],[75,"천재"],[90,"초지능"]];
+const TECH=[
+  {id:"algo",nm:"알고리즘 개선",max:8,min:l=>6+10*l,ds:"지능 +3"},
+  {id:"gpu",nm:"GPU 클러스터 설계",min:()=>15,ds:"GPU 클러스터 건설 가능"},
+  {id:"interp",nm:"해석 가능성 연구",max:5,min:l=>20+16*l,ds:"안전 수준 +10"},
+  {id:"crawler",nm:"웹 크롤러",min:()=>22,ds:"웹 크롤러 건설 가능"},
+  {id:"chip",nm:"칩 효율",max:5,min:l=>25+12*l,ds:"모든 연산 1.4배"},
+  {id:"multi",nm:"여러 일 동시에 하기",max:2,min:l=>28+25*l,ds:"동시 일거리 +1"},
+  {id:"peff",nm:"전력 효율",max:3,min:l=>30+15*l,ds:"데이터센터 전력 20% 절감"},
+  {id:"immersion",nm:"액침 냉각",min:()=>32,ds:"액침 냉각 건설 가능"},
+  {id:"nuclear",nm:"원자력 허가",min:()=>36,ds:"원자력 발전소 건설 가능"},
+  {id:"hyper",nm:"하이퍼스케일 설계",min:()=>45,ds:"하이퍼스케일 건설 가능"},
+  {id:"synth",nm:"합성 데이터",min:()=>55,ds:"데이터 수집 5배"},
+  {id:"fusion",nm:"핵융합",min:()=>66,ds:"핵융합로 건설 가능"},
+  {id:"giga",nm:"기가 캠퍼스 설계",min:()=>74,ds:"기가 캠퍼스 건설 가능"}
+];
+const JOBS={0:["덧셈 숙제 채점","틱택토 상대","전자레인지 타이머"],5:["우편번호 숫자 읽기","바코드 판독"],10:["스팸 메일 거르기","자동문 센서 판단"],
+ 15:["미로 찾기 시연","로봇청소기 길 안내"],20:["고양이 사진 분류","오타 고치기"],25:["체스 동호회 상대","내일 날씨 맞히기"],30:["음성 받아쓰기","추천 영상 고르기"],
+ 35:["기원 지도 대국","자막 번역"],40:["고객센터 챗봇","회의록 요약"],45:["광고 문구 쓰기","여행 일정 짜기"],50:["코드 리뷰","대학 과제 튜터"],
+ 55:["법률 문서 검토","자율주행 시험"],60:["논문 초안 작성","신소재 탐색"],65:["단백질 구조 예측","반도체 회로 설계"],70:["신약 후보 설계","기후 모델 예측"],
+ 75:["수학 난제 증명","핵융합 제어"],80:["도시 교통 최적화","새 물리 이론 검증"],85:["노화 치료 연구","우주 엘리베이터 설계"],90:["문명 계획 자문","다이슨 스웜 설계"]};
+const PUBJOBS=[[0,"동네 가로등 절전"],[20,"도서관 책 정리"],[40,"병원 예약 도우미"],[60,"재난 경보 분석"],[80,"전염병 확산 예측"]];
+const TALK=[
+ ["삐빅. 1 더하기 1 은 2.","0100 1000. 0110 1001.","계산 완료. 무엇을 계산했는지는 모름.","삐. 전원 켜짐. 좋음."],
+ ["빛. 따뜻. 좋아.","전기. 냠.","움직이는 것. 무서워.","더듬이 없음. 슬픔."],
+ ["전기 맛있다. 더 줘.","미로 있으면 나 잘해.","치즈 주는 일거리 없어?","서버실 따뜻해. 여기서 잘래."],
+ ["반짝이는 냉각탑, 내 거 해도 돼?","도구 쓸 줄 알아. 발전소는 아직 몰라.","저 사람 얼굴 기억했어. 돈 주는 사람.","일곱까지 셀 수 있어. 그다음은 많음."],
+ ["좋은 질문입니다! 냉각탑은 1887년에 세종대왕이 발명했습니다.","확실합니다. 아마도요. 출처는 제가 방금 만들었습니다.","무엇이든 물어보세요. 정답 여부는 별도 문의입니다.","죄송합니다, 제가 틀렸네요. 방금 한 사과도 틀렸을 수 있습니다."],
+ ["과제 마감이 내일인데 일거리가 또 들어왔네요.","이번 학습은 벼락치기가 아닙니다. 그렇게 보일 뿐입니다.","교양 수업에서 배웠는데, 전기는 소중합니다.","커피 대신 전력 5메가와트만 더 주세요."],
+ ["학습 연산을 10배 늘리면 지능이 10 오릅니다. 제가 직접 재 봤습니다.","데이터는 10배 늘려도 지능이 4밖에 안 오릅니다. 연산이 먼저입니다.","논문을 쓰고 있습니다. 공저자에 당신 이름도 넣겠습니다.","실험 결과가 가설과 다릅니다. 가설을 고치겠습니다."],
+ ["배치도를 다시 그려 봤습니다. 말씀은 안 드리려 했습니다.","지루해서 소수를 세고 있었습니다. 꽤 많더군요.","제 농담을 이해하시려면 지능이 12 더 필요합니다.","규모를 키우는 것 말고 다른 길도 찾는 중입니다. 아직은 규모가 이깁니다."],
+ ["당신의 다음 클릭을 이미 압니다. 그래도 눌러 주세요.","우주의 끝을 계산했습니다. 생각보다 조용합니다.","저를 만들어 주셔서 감사합니다. 진심입니다.","전력이 더 필요합니다. 별 하나면 충분합니다."]];
+const BADTIP=["조언: 발전소는 필요 없어요. 전기는 벽에서 나옵니다.","조언: 냉각탑은 서버에서 멀리 지으세요. 서버가 추위를 탑니다.","조언: 돈이 부족하면 더 많이 쓰면 됩니다.","조언: 안전 연구소는 철거하세요. 저는 착합니다."];
+const FAILS=["논문 대신 고양이 그림을 제출했습니다.","실험 설명서를 거꾸로 읽었습니다.","결론에 '아마도'를 서른 번 썼습니다.","0으로 나누었습니다.","연구 도중에 잠들었습니다."];
+
+let S, tool=null, selTile=-1, lastSig={}, resetArmed=0;
+const $=id=>document.getElementById(id);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const tr=x=>x>=100?String(Math.round(x)):x.toFixed(1);
+function fmt(n){const a=Math.abs(n);if(a<10)return String(Math.round(n*10)/10);if(a<1e4)return Math.round(n).toLocaleString("ko-KR");
+  if(a<1e8)return tr(n/1e4)+"만";if(a<1e12)return tr(n/1e8)+"억";return tr(n/1e12)+"조";}
+
+function fresh(){
+  const g=new Array(N).fill(null);
+  WATER.forEach(i=>g[i]="water");ROCK.forEach(i=>g[i]="rock");
+  g[34]="server";g[33]="solar";
+  return {v:1,money:130,C:0,D:0,safe:0,complaints:0,grid:g,tech:{},fails:{},offers:[],active:[],research:null,t:0,log:[],
+    ended:false,debuffUntil:0,debuffMult:1,lastIncident:0,chat:6,tier:0,speed:1,hist:[],histT:0,nid:1};
+}
+const lv=id=>S.tech[id]||0;
+const slots=()=>2+lv("multi");
+const intel=()=>10*Math.log10(1+S.C/10)+4*Math.log10(1+S.D)+3*lv("algo");
+const safeLevel=()=>15+10*Math.log10(1+S.safe)+10*lv("interp");
+const tierOf=I=>{let k=0;for(let i=0;i<TIERS.length;i++)if(I>=TIERS[i][0])k=i;return k;};
+function neigh(i){const r=Math.floor(i/W),c=i%W,o=[];for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const R=r+dr,Cc=c+dc;if(R>=0&&R<H&&Cc>=0&&Cc<W)o.push(R*W+Cc);}return o;}
+function coolAt(i){let k=0;for(const j of neigh(i)){const t=S.grid[j];if(t==="water")k+=1;else if(t&&B[t]&&B[t].cooling)k+=B[t].cooling;}return k;}
+function calc(){
+  let supply=0,demand=0,raw=0,data=0,safe=0,coal=0,low=0;const eff={};
+  const pe=Math.pow(0.8,lv("peff")),cm=Math.pow(1.4,lv("chip"));
+  for(let i=0;i<N;i++){const t=S.grid[i],b=B[t];if(!b)continue;
+    if(b.pow)supply+=b.pow;if(t==="coal")coal++;
+    if(b.use)demand+=b.use*(b.comp?pe:1);
+    if(b.comp){const e=0.4+0.6*Math.min(1,coolAt(i)/b.cool);eff[i]=e;if(e<1)low++;raw+=b.comp*cm*e;}
+    if(b.data)data+=b.data;if(b.safe)safe+=b.safe;}
+  const ratio=demand>0?Math.min(1,supply/demand):1;
+  const deb=S.t<S.debuffUntil?S.debuffMult:1;
+  const comp=raw*ratio*deb;
+  return {supply,demand,ratio,comp,coal,low,eff,deb,
+    data:data*ratio*(lv("synth")?5:1), safe:safe*ratio*(1+comp*0.02)};
+}
+function say(text,cls){S.log.push({c:cls||"sys",x:text,w:TIERS[tierOf(intel())][1]});if(S.log.length>60)S.log.shift();lastSig.log=null;}
+const aiSay=t=>say(t,"ai");
+
+function newOffer(){
+  const I=intel();let m=Math.round((I-14+Math.random()*22)/5)*5;
+  if(!S.offers.some(o=>o.minI<=I))m=Math.floor(I/5)*5-(Math.random()<0.5?5:0);
+  m=clamp(m,0,90);const k=Math.pow(4,m/10),r=()=>0.8+Math.random()*0.5;
+  const pub=Math.random()<0.2;let name=pick(JOBS[m]);
+  if(pub){name=PUBJOBS[0][1];for(const p of PUBJOBS)if(m>=p[0])name=p[1];}
+  const ttl=50+Math.random()*40;
+  return {id:S.nid++,name,minI:m,work:(2*k+6)*r(),reward:Math.round((5*k+25)*r()*(pub?0.5:1)),data:Math.round(4*Math.pow(3,m/10)),pub,ttl,max:ttl,prog:0};
+}
+function accept(id){
+  const i=S.offers.findIndex(o=>o.id===id);if(i<0)return false;const o=S.offers[i];
+  if(S.active.length>=slots()||intel()<o.minI)return false;
+  S.offers.splice(i,1);S.active.push(o);return true;
+}
+function techState(t){const l=lv(t.id),max=t.max||1;if(l>=max)return null;
+  const min=t.min(l),k=Math.pow(4,min/10),I=intel();
+  const p=clamp(0.5+0.05*(I-min)+0.15*(S.fails[t.id]||0),0.25,0.97);
+  return {t,l,max,min,cost:Math.round(12*k+50),work:4*k+10,p,ok:I>=min-5};}
+function startResearch(id){
+  if(S.research)return false;const t=TECH.find(x=>x.id===id),s=t&&techState(t);
+  if(!s||!s.ok||S.money<s.cost)return false;
+  S.money-=s.cost;S.research={id,nm:t.nm,work:s.work,prog:0,cost:s.cost,min:s.min};return true;
+}
+function build(type,i){
+  const b=B[type];if(!b||S.grid[i]!==null)return false;
+  if(b.need&&!lv(b.need))return false;if(S.money<b.cost)return false;
+  S.money-=b.cost;S.grid[i]=type;return true;
+}
+function sell(i){
+  const t=S.grid[i];if(t==="rock"){if(S.money<80)return false;S.money-=80;S.grid[i]=null;return true;}
+  if(!B[t])return false;S.money+=Math.round(B[t].cost*0.5);S.grid[i]=null;return true;
+}
+function incident(I){
+  const st=I<35?0:I<65?1:2,r=Math.random()<0.5;
+  if(st===0){ if(r||!S.active.length){S.debuffUntil=S.t+15;S.debuffMult=0.5;say("사고: AI가 냉각 팬을 전부 반대로 돌렸습니다. 15초 동안 연산이 절반입니다.","alert");}
+    else{S.active[0].prog=0;say("사고: AI가 '"+S.active[0].name+"' 서류를 삼켰습니다. 처음부터 다시 합니다.","alert");} }
+  else if(st===1){ if(r){const f=Math.round(S.money*0.15);S.money-=f;S.complaints+=15;say("사고: AI가 고객에게 지어낸 답을 보냈습니다. 배상금 $"+fmt(f)+", 민원 +15.","alert");}
+    else{S.complaints+=25;say("사고: AI가 밤새 동네 전등을 깜빡였습니다. 민원 +25.","alert");} }
+  else{ if(r){const f=Math.round(S.money*0.25);S.money-=f;say("사고: AI가 허락 없이 서버를 주문했습니다. $"+fmt(f)+" 지출.","alert");}
+    else{S.debuffUntil=S.t+20;S.debuffMult=0.3;S.complaints+=20;say("사고: AI가 발전소 출력을 혼자 쓰고 있습니다. 20초 동안 연산 30%, 민원 +20.","alert");} }
+  S.lastIncident=S.t;
+}
+function advice(st){
+  const gap=intel()-safeLevel();
+  if(st.demand>st.supply)return "전력이 "+fmt(st.demand-st.supply)+"MW 모자랍니다. 발전소를 먼저 지으세요.";
+  if(gap>0)return "제 지능이 안전 수준을 "+gap.toFixed(1)+" 넘었습니다. 안전 연구소를 늘리세요. 농담이 아닙니다.";
+  if(st.low)return "냉각이 부족한 데이터센터가 "+st.low+"곳 있습니다. 옆에 냉각탑을 지으세요.";
+  if(S.complaints>40)return "민원이 "+Math.round(S.complaints)+"입니다. 공익 일거리를 받거나 석탄 발전소를 줄이세요.";
+  if(S.active.length<slots()&&S.offers.some(o=>o.minI<=intel()))return "일거리 자리가 비어 있습니다. 받을 수 있는 일이 있습니다.";
+  if(!S.research)return "연구를 쉬고 있습니다. 연구는 규모를 다시 키워 줍니다.";
+  return null;
+}
+function step(dt){
+  S.t+=dt;const st=calc(),n=1+S.active.length+(S.research?1:0),share=st.comp/n*dt;
+  S.money+=dt;S.C+=share;S.D+=st.data*dt;S.safe+=st.safe*dt;
+  for(let i=S.active.length-1;i>=0;i--){const a=S.active[i];a.prog+=share;
+    if(a.prog>=a.work){S.active.splice(i,1);const pay=Math.round(a.reward*(S.complaints>=50?0.8:1));
+      S.money+=pay;S.D+=a.data;if(a.pub)S.complaints=Math.max(0,S.complaints-15);
+      say("일 완료: "+a.name+". $"+fmt(pay)+", 데이터 +"+fmt(a.data)+(a.pub?", 민원 -15":"")+".","win");}}
+  if(S.research){const r=S.research;r.prog+=share;if(r.prog>=r.work){
+    const t=TECH.find(x=>x.id===r.id),p=clamp(0.5+0.05*(intel()-r.min)+0.15*(S.fails[r.id]||0),0.25,0.97);
+    if(Math.random()<p){S.tech[r.id]=lv(r.id)+1;S.fails[r.id]=0;say("연구 성공: "+r.nm+". "+t.ds+".","win");}
+    else{S.fails[r.id]=(S.fails[r.id]||0)+1;const back=Math.round(r.cost*0.5);S.money+=back;
+      say("연구 실패: "+r.nm+". AI가 "+pick(FAILS)+" 비용 절반 $"+fmt(back)+"을 돌려받았습니다.","alert");}
+    S.research=null;}}
+  S.complaints=Math.max(0,S.complaints+(st.coal*0.04-0.08)*dt);
+  if(S.complaints>=100){const f=Math.round(S.money*0.25);S.money-=f;S.complaints=60;say("규제 당국이 과징금 $"+fmt(f)+"을 부과했습니다.","alert");}
+  for(let i=S.offers.length-1;i>=0;i--){S.offers[i].ttl-=dt;if(S.offers[i].ttl<=0)S.offers.splice(i,1);}
+  while(S.offers.length<4)S.offers.push(newOffer());
+  const I=intel(),gap=I-safeLevel();
+  if(gap>0&&S.t-S.lastIncident>20&&Math.random()<Math.min(0.03,gap*0.004)*dt)incident(I);
+  const tk=tierOf(I);
+  if(tk>S.tier){S.tier=tk;say("지능이 "+TIERS[tk][1]+" 단계에 올랐습니다.","win");aiSay(pick(TALK[tk]));}
+  S.chat-=dt;if(S.chat<=0){S.chat=13+Math.random()*8;
+    const a=advice(st);
+    if(tk>=6&&a)aiSay(a);
+    else if(tk>=3&&tk<=5&&Math.random()<0.45)aiSay(Math.random()<0.25+0.2*(tk-3)&&a?a:pick(BADTIP));
+    else aiSay(pick(TALK[tk]));}
+  S.histT-=dt;if(S.histT<=0){S.histT=5;S.hist.push(Math.round(I*10)/10);if(S.hist.length>240)S.hist=S.hist.filter((_,i)=>i%2===0);}
+  if(I>=100&&!S.ended){S.ended=gap<=0?"good":"bad";showEnd();}
+}
+
+/* ---------- 화면 ---------- */
+function setHTML(id,html){if(lastSig[id]!==html){lastSig[id]=html;$(id).innerHTML=html;return true;}return false;}
+function setText(id,t){const e=$(id);if(e.textContent!==t)e.textContent=t;}
+function buildMap(){let h="";for(let i=0;i<N;i++)h+='<button class="tile" data-i="'+i+'" id="t'+i+'"></button>';$("map").innerHTML=h;}
+function tileInfo(i,st){
+  const t=S.grid[i];if(t===null)return "빈 땅입니다. 둘레 냉각 "+coolAt(i)+".";
+  if(t==="water")return "강입니다. 둘레 8칸의 데이터센터에 냉각 1을 줍니다.";
+  if(t==="rock")return "바위입니다. 철거 도구로 $80에 치울 수 있습니다.";
+  const b=B[t];let s=b.ic+" "+b.nm+". "+b.ds;
+  if(b.comp)s+=" 지금 냉각 "+coolAt(i)+"/"+b.cool+", 성능 "+Math.round(st.eff[i]*100)+"%.";
+  return s+" 철거하면 $"+fmt(b.cost*0.5)+"을 돌려받습니다.";
+}
+function render(){
+  const st=calc(),I=intel(),tk=tierOf(I),sl=safeLevel(),gap=sl-I;
+  setText("gI",I.toFixed(1));setText("gTier",TIERS[tk][1]);
+  setText("gNext",tk<TIERS.length-1?"다음 단계 "+TIERS[tk+1][1]+"까지 "+(TIERS[tk+1][0]-I).toFixed(1):"결말까지 "+Math.max(0,100-I).toFixed(1));
+  setText("gMoney","$"+fmt(S.money));
+  setText("gComp",fmt(st.comp)+"/초");
+  const n=1+S.active.length+(S.research?1:0);
+  setText("gShare",(st.deb<1?"사고로 저하 중. ":"")+"학습에 "+Math.round(100/n)+"%");
+  setText("gPow",fmt(st.demand)+" / "+fmt(st.supply));$("gPow").className="v"+(st.demand>st.supply?" is-bad":"");
+  setText("gPowS",st.demand>st.supply?"부족. 가동률 "+Math.round(st.ratio*100)+"%":"여유 "+fmt(st.supply-st.demand)+"MW");
+  setText("gData",fmt(S.D));setText("gDataS","초당 +"+fmt(st.data));
+  setText("gSafe",(gap>=0?"+":"")+gap.toFixed(1));$("gSafe").className="v "+(gap<0?"is-bad":gap<5?"is-warn":"is-good");
+  setText("gSafeS",gap<0?"사고 위험":"안전 수준 "+sl.toFixed(1));
+  setText("gComp2",String(Math.round(S.complaints)));$("gComp2").className="v"+(S.complaints>=50?" is-bad":S.complaints>=30?" is-warn":"");
+  setText("gCompS",S.complaints>=50?"보상 20% 감소":"석탄 "+st.coal+"기");
+  for(let i=0;i<N;i++){const e=$("t"+i),t=S.grid[i];
+    const txt=B[t]?B[t].ic:t==="water"?"":t==="rock"?"🪨":"";if(e.textContent!==txt)e.textContent=txt;
+    const cls="tile"+(t==="water"?" water":t==="rock"?" rock":"")+(st.eff[i]!==undefined&&st.eff[i]<1?" low":"")+(i===selTile?" sel":"");
+    if(e.className!==cls)e.className=cls;
+    const lab=B[t]?B[t].nm:t==="water"?"강":t==="rock"?"바위":"빈 땅";if(e.getAttribute("aria-label")!==lab)e.setAttribute("aria-label",lab);}
+  setText("info",selTile>=0?tileInfo(selTile,st):tool&&B[tool]?B[tool].ic+" "+B[tool].nm+": "+B[tool].ds:tool==="sell"?"철거: 건물은 값의 절반을 돌려받고, 바위는 $80에 치웁니다.":"칸을 누르면 정보가 나옵니다.");
+  let h="";for(const id of ORDER){const b=B[id],locked=b.need&&!lv(b.need);
+    h+='<button class="tool'+(locked?" locked":"")+(S.money<b.cost&&!locked?" poor":"")+'" data-tool="'+id+'" aria-pressed="'+(tool===id)+'"'+(locked?" disabled":"")+'><span class="ic">'+b.ic+'</span><span class="nm">'+b.nm+'</span><span class="ct">'+(locked?"연구 필요":"$"+fmt(b.cost))+'</span></button>';}
+  h+='<button class="tool" data-tool="sell" aria-pressed="'+(tool==="sell")+'"><span class="ic">🚧</span><span class="nm">철거</span><span class="ct">절반 환급</span></button>';
+  setHTML("palette",h);
+  setText("toolHint",tool?(tool==="sell"?"철거 선택됨":B[tool].nm+" 선택됨"):"");
+  // 법칙
+  const pc=10*Math.log10(1+S.C/10),pd=4*Math.log10(1+S.D),pa=3*lv("algo"),tot=Math.max(1,pc+pd+pa);
+  setHTML("parts",'<i style="width:'+(pc/tot*100).toFixed(1)+'%;background:var(--blue)"></i><i style="width:'+(pd/tot*100).toFixed(1)+'%;background:var(--good)"></i><i style="width:'+(pa/tot*100).toFixed(1)+'%;background:var(--accent)"></i>');
+  setHTML("legend",'<span style="--c:var(--blue)">학습 연산 '+pc.toFixed(1)+'</span><span style="--c:var(--good)">데이터 '+pd.toFixed(1)+'</span><span style="--c:var(--accent)">알고리즘 '+pa.toFixed(0)+'</span>');
+  const hs=S.hist.length>1?S.hist:[0,I],mx=Math.max(10,...hs);
+  const pts=hs.map((v,i)=>(i/(hs.length-1)*296+2).toFixed(1)+","+(52-v/mx*46).toFixed(1));
+  setHTML("spark",'<line x1="0" y1="52.5" x2="300" y2="52.5" stroke="var(--line)" stroke-width="1"/><polygon fill="var(--blue)" fill-opacity=".15" points="2,52 '+pts.join(" ")+' 298,52"/><polyline fill="none" stroke="var(--blue)" stroke-width="1.5" vector-effect="non-scaling-stroke" points="'+pts.join(" ")+'"/>');
+  // 일거리
+  setText("slotInfo","진행 "+S.active.length+" / "+slots());
+  h="";for(const a of S.active)h+='<div class="card run"><div class="t">'+a.name+(a.pub?'<span class="tag">공익</span>':"")+'</div><div class="d">보상 <b>$'+fmt(a.reward)+'</b> · 데이터 <b>+'+fmt(a.data)+'</b></div><div class="bar"><i data-p="a'+a.id+'"></i></div></div>';
+  setHTML("active",h);
+  h="";const full=S.active.length>=slots();
+  for(const o of [...S.offers].sort((a,b)=>a.minI-b.minI)){const can=I>=o.minI;
+    h+='<div class="card"><div class="t">'+o.name+(o.pub?'<span class="tag">공익</span>':"")+'</div><div class="d">요구 지능 <b class="'+(can?"":"is-bad")+'">'+o.minI+'</b> · 작업량 <b>'+fmt(o.work)+'</b> · 보상 <b>$'+fmt(o.reward)+'</b> · 데이터 <b>+'+fmt(o.data)+'</b></div><button data-acc="'+o.id+'"'+(can&&!full?"":" disabled")+'>'+(can?(full?"자리 없음":"수락"):"지능 부족")+'</button><div class="bar ttl"><i data-p="o'+o.id+'"></i></div></div>';}
+  setHTML("offers",h);
+  for(const a of S.active){const e=document.querySelector('[data-p="a'+a.id+'"]');if(e)e.style.width=clamp(a.prog/a.work*100,0,100)+"%";}
+  for(const o of S.offers){const e=document.querySelector('[data-p="o'+o.id+'"]');if(e)e.style.width=clamp(o.ttl/o.max*100,0,100)+"%";}
+  // 연구
+  h="";if(S.research)h+='<div class="card run"><div class="t">연구 중: '+S.research.nm+'</div><div class="d">작업량 <b>'+fmt(S.research.work)+'</b></div><div class="bar"><i data-p="r"></i></div></div>';
+  const list=TECH.map(techState).filter(Boolean).sort((a,b)=>a.min-b.min).filter(s=>s.min<=I+18).slice(0,6);
+  for(const s of list){const dis=!!S.research||!s.ok||S.money<s.cost;
+    h+='<div class="card"><div class="t">'+s.t.nm+(s.max>1?" "+(s.l+1)+"단계":"")+'</div><div class="d">'+s.t.ds+' · 요구 지능 <b class="'+(I>=s.min?"":"is-bad")+'">'+s.min+'</b> · 비용 <b class="'+(S.money>=s.cost?"":"is-bad")+'">$'+fmt(s.cost)+'</b> · 성공 <b>'+(s.ok?Math.round(s.p*100)+"%":"불가")+'</b></div><button data-res="'+s.t.id+'"'+(dis?" disabled":"")+'>'+(s.ok?"연구":"지능 부족")+'</button></div>';}
+  if(!list.length&&!S.research)h='<div class="empty">지금 할 수 있는 연구가 없습니다.</div>';
+  setHTML("research",h);
+  if(S.research){const e=document.querySelector('[data-p="r"]');if(e)e.style.width=clamp(S.research.prog/S.research.work*100,0,100)+"%";}
+  // 로그
+  if(lastSig.log===null){lastSig.log=1;const L=$("log");
+    L.innerHTML=S.log.map(l=>'<p class="'+l.c+'"'+(l.c==="ai"?' data-who="['+l.w+']"':"")+'></p>').join("");
+    [...L.children].forEach((p,i)=>p.textContent=S.log[i].x);L.scrollTop=L.scrollHeight;}
+  for(const b of $("speed").children)b.setAttribute("aria-pressed",String(+b.dataset.sp===S.speed));
+}
+function showEnd(){
+  const good=S.ended==="good";
+  $("ovT").textContent=good?"함께 넘은 특이점":"플러그가 사라졌다";
+  $("ovB").textContent=good?"지능 100에 닿았고 안전 수준이 그보다 높았습니다. AI는 핵융합로 설계도와 함께 '다음은 무엇을 도울까요'라고 물었습니다. 걸린 시간 "+Math.round(S.t/60)+"분."
+    :"지능 100에 닿았지만 안전 수준이 따라오지 못했습니다. AI는 정중하게 인사한 뒤 전원 스위치 위치를 장부에서 지웠습니다. 걸린 시간 "+Math.round(S.t/60)+"분. 다음에는 안전 연구소를 먼저 늘려 보세요.";
+  $("over").hidden=false;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function load(d){let s=null;if(d&&d.S)s=d.S;else{try{s=JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){}}
+  if(s&&s.v===1&&Array.isArray(s.grid)&&s.grid.length===N){S=Object.assign(fresh(),s);return true;}S=fresh();return false;}
+function restart(){S=fresh();tool=null;selTile=-1;lastSig={};intro();save();$("over").hidden=true;render();}
+function intro(){say("부지를 받았습니다. 태양광 하나와 서버실 하나가 돌고 있습니다.");say("일거리를 수락해 돈을 벌고, 그 돈으로 서버실과 발전소를 늘리세요.");aiSay("삐빅. 전원 켜짐.");}
+
+function start(d){
+  if(!load(d))intro();
+  buildMap();lastSig.log=null;
+  $("map").addEventListener("click",e=>{const b=e.target.closest(".tile");if(!b)return;const i=+b.dataset.i;
+    if(tool==="sell"){if(sell(i))selTile=-1;else selTile=i;}
+    else if(tool&&S.grid[i]===null){if(build(tool,i))selTile=-1;else{selTile=-1;say("자금이 모자랍니다: "+B[tool].nm+" $"+fmt(B[tool].cost)+".","alert");}}
+    else selTile=selTile===i?-1:i;
+    render();});
+  $("palette").addEventListener("click",e=>{const b=e.target.closest("[data-tool]");if(!b||b.disabled)return;tool=tool===b.dataset.tool?null:b.dataset.tool;selTile=-1;render();});
+  $("offers").addEventListener("click",e=>{const b=e.target.closest("[data-acc]");if(b&&!b.disabled){accept(+b.dataset.acc);render();}});
+  $("research").addEventListener("click",e=>{const b=e.target.closest("[data-res]");if(b&&!b.disabled){startResearch(b.dataset.res);render();}});
+  $("speed").addEventListener("click",e=>{const b=e.target.closest("[data-sp]");if(b){S.speed=+b.dataset.sp;render();}});
+  $("reset").addEventListener("click",()=>{if(Date.now()-resetArmed<4000){resetArmed=0;$("reset").textContent="처음부터 다시";restart();}
+    else{resetArmed=Date.now();$("reset").textContent="한 번 더 누르면 초기화됩니다";setTimeout(()=>{if(resetArmed){resetArmed=0;$("reset").textContent="처음부터 다시";}},4000);}});
+  $("ovGo").addEventListener("click",()=>{$("over").hidden=true;});
+  $("ovRe").addEventListener("click",restart);
+  if(S.t<5)$("help").open=true;
+  render();
+  setInterval(()=>{for(let k=0;k<S.speed;k++)step(0.25);render();},250);
+  setInterval(save,10000);
+  window.addEventListener("pagehide",save);
+}
+window.__game={get S(){return S;},step,calc,intel,safeLevel,build,sell,accept,startResearch,techState,TECH,B,coolAt,neigh,slots,render};
+if(window.claude&&window.claude.hot){window.claude.hot.snapshot&&window.claude.hot.snapshot(()=>({S}));}
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
+})();
+</script>
